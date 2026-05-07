@@ -1,17 +1,15 @@
 # HELICS
 
-HELICS (**H**igh-fidelity g**E**neration via **L**atent **I**nterpolant **C**onditional **S**ynthesis) is a phasing-free latent flow matching framework for genome-wide SNP-level generation from biobank-scale genotype data. It tokenizes chromosomes with convolutional autoencoders and trains a USiT transformer flow model over the concatenated multi-chromosome latent representation.
+HELICS (**H**igh-fidelity g**E**neration via **L**atent **I**nterpolant **C**onditional **S**ynthesis) is a codebase for training, generating, post-processing, and benchmarking synthetic genome-wide SNP datasets. The repository is organized around reproducible command-line workflows and keeps data, checkpoints, and local cluster settings outside version control.
 
-Individual-level genotype data are central to genetic discovery, disease-risk modeling, and therapeutic development, but many settings remain data-limited, including underrepresented ancestries, rare or imbalanced disease cohorts, and restricted-access biobanks. HELICS supports conditional synthetic genome generation for privacy-aware benchmarking, simulation, and data augmentation while modeling ultra-high-dimensional, correlated SNP distributions through compact continuous latent tokens.
+## What Is Included
 
-## Highlights
-
-- Phasing-free genome-wide SNP generation.
-- Chromosome token autoencoders compress more than 600K SNPs into 4,096 latent tokens.
-- USiT flow matching backbone over concatenated multi-chromosome latents.
-- Conditional synthesis through condition tokens and adaLN-Zero modulation.
-- Cohort-specific unconditional FM training, including EUR-only workflows.
-- Post-generation conversion to PLINK and optional PCA/Procrustes alignment.
+- Autoencoder training and encoding utilities.
+- Conditional and cohort-specific flow-matching training entrypoints.
+- Generation scripts for trained HELICS models.
+- Post-generation conversion and alignment utilities.
+- Benchmark scripts for comparing generated PLINK datasets against reference panels.
+- Example configs and shell templates that use placeholder paths only.
 
 ## Installation
 
@@ -22,106 +20,47 @@ source .venv/bin/activate
 pip install -e .
 ```
 
-Install the PyTorch build matching your CUDA runtime before installing HELICS on GPU systems.
+Install the PyTorch build that matches your hardware/runtime before installing HELICS in GPU environments.
 
-## Data Layout
-
-HELICS includes no genotype data. Use the ignored `data/` tree or symlinks with this shape:
+## Repository Layout
 
 ```text
-data/
-  h5/{train,val}/chr*/batch*.h5
-  conditions/{train_conditions.npy,val_conditions.npy,generation_conditions.csv}
-  latents/{conditional,eur_only}/
-  checkpoints/{ae,FM}/
-  generated/
-  postgen/
+src/helics/          Python package and training/generation modules
+configs/examples/    Runnable-style example configs with placeholder paths
+scripts/             Local and scheduler-friendly command templates
+docs/                Data layout and workflow notes
+benchmark/           Benchmark and harmonization scripts
+data/                Ignored placeholder tree for local data/symlinks
+outputs/             Ignored placeholder tree for logs and run outputs
 ```
 
-See `docs/data_layout.md` for file-format details.
+## Data And Outputs
 
-## Model Configuration
+No genotype data is included. Put private data, symlinks, checkpoints, generated tensors, PLINK files, and logs under ignored local paths such as `data/` and `outputs/`, or pass absolute paths explicitly on the command line. See `docs/data_layout.md` for the expected directory shape.
 
-The reference HELICS FM setup uses 4 NVIDIA H200 GPUs, latent shape `(4096, 256)`, USiT hidden width 1152, 29 transformer layers, 16 attention heads, MLP ratio 4, dropout 0.0, AdamW with betas `(0.9, 0.99)`, warmup plus cosine decay, peak learning rate `1e-5`, weight decay `1e-5`, global batch size 32, gradient clipping 1.0, EMA decay 0.999, and DPM-Solver++ sampling with 25 steps. Conditional runs use condition tokens with adaLN-Zero and CFG dropout 0.2.
+## Typical Workflows
 
-The reference autoencoder setup uses AdamW with betas `(0.9, 0.99)`, learning rate `2e-4`, batch size 128, 50 epochs, embedding dimension 8, latent token dimension 256, genome-wide token budget 4096, condition MLP hidden dimension 256, LD window 128, final-quarter latent regularization, and the penalties listed in `configs/examples/autoencoder.example.json`.
+Use the scripts in `scripts/` or the configs in `configs/examples/` as starting points for:
 
-## Conditional Workflow
+- training autoencoders;
+- encoding latent representations;
+- training conditional HELICS flow-matching models;
+- training cohort-specific flow-matching models;
+- generating synthetic cohorts;
+- writing generated calls to PLINK-compatible outputs;
+- benchmarking synthetic cohorts against reference panels.
 
-```bash
-python -m helics.condEmbed.train \
-  --h5-dir data/h5/train \
-  --val-h5-dir data/h5/val \
-  --cond-path data/conditions/train_conditions.npy \
-  --val-cond-path data/conditions/val_conditions.npy \
-  --chromosome 1 \
-  --latent-length 128 \
-  --latent-dim 256 \
-  --cond-hidden 256 \
-  --align-lambda 0.01 \
-  --save-path data/checkpoints/ae/ae_chr1.pt
+Workflow details live in `docs/workflow.md`. Benchmark usage lives in `benchmark/README.md`.
 
-python -m torch.distributed.run --nproc_per_node 4 -m helics.condFM.train \
-  --model-output-path data/checkpoints/FM/helics_conditional_usit.pt \
-  --train-embed-dataset-path data/latents/conditional \
-  --conditional \
-  --condition-file data/latents/conditional/conditions.npy \
-  --model-type usit \
-  --sit-use-udit \
-  --sit-hidden-dim 1152 \
-  --sit-num-layers 29 \
-  --sit-num-heads 16 \
-  --batch-size 8 \
-  --lr 1e-5 \
-  --weight-decay 1e-5 \
-  --ema-decay 0.999 \
-  --cfg-drop-prob 0.2
+## Configuration
 
-python -m helics.generate.generate_cond \
-  --main-checkpoint-path data/checkpoints/FM/helics_conditional_usit.pt \
-  --condition-csv data/conditions/generation_conditions.csv \
-  --memmap-dir data/latents/conditional \
-  --ae-models-dir data/checkpoints/ae \
-  --output-dir data/generated/conditional \
-  --main-steps 25 \
-  --guidance-scale 1.0
-```
+Example configs are intentionally path-based and editable. They are not bundled with data and should be copied or adapted for a local run:
 
-## EUR-Only Workflow
+- `configs/examples/autoencoder.example.json`
+- `configs/examples/conditional_usit.example.json`
+- `configs/examples/usit_eur_only.example.json`
+- `configs/examples/paths.example.env`
 
-Use the same autoencoder stack on a EUR-only training subset, encode latents to `data/latents/eur_only`, then train the unconditional FM model:
+## Scope
 
-```bash
-python -m torch.distributed.run --nproc_per_node 4 -m helics.FM.train \
-  --model-output-path data/checkpoints/FM/helics_eur_only_usit.pt \
-  --train-embed-dataset-path data/latents/eur_only \
-  --model-type usit \
-  --sit-use-udit \
-  --sit-hidden-dim 1152 \
-  --sit-num-layers 29 \
-  --sit-num-heads 16 \
-  --batch-size 8 \
-  --lr 1e-5 \
-  --weight-decay 1e-5 \
-  --ema-decay 0.999
-
-python -m helics.generate.generate \
-  --checkpoint-path data/checkpoints/FM/helics_eur_only_usit.pt \
-  --memmap-dir data/latents/eur_only \
-  --output-dir data/generated/eur_only \
-  --steps 25
-```
-
-## Post Generation
-
-```bash
-python -m helics.postGen.writePlink \
-  --pt-dir data/generated/conditional \
-  --bim /path/to/reference.bim \
-  --covar-csv /path/to/generated_covariates.csv \
-  --out-prefix data/postgen/generated
-```
-
-## Repository Scope
-
-This repository keeps the current HELICS autoencoder, USiT FM, generation, and PLINK/PCA post-processing paths while leaving legacy baselines, auxiliary sampling experiments, old notebooks, and deprecated autoencoder folders out of scope.
+This repository is for the current HELICS training, generation, post-processing, and benchmarking workflows. Legacy experiments, notebooks, deprecated model variants, private paths, and site-specific scheduler scripts are intentionally excluded.
