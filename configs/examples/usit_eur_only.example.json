@@ -1,0 +1,53 @@
+{
+  "name": "helics_eur_only_usit_fm",
+  "description": "Runnable example for EUR-only or cohort-specific unconditional HELICS USiT flow-matching training.",
+  "entrypoint": "helics.FM.train",
+  "launcher": "python -m torch.distributed.run --nproc_per_node 4 -m",
+  "distributed": {
+    "nproc_per_node": 4,
+    "hardware_reference": "4x NVIDIA H200 GPUs"
+  },
+  "args": {
+    "model-output-path": "data/checkpoints/FM/helics_eur_only_usit.pt",
+    "train-embed-dataset-path": "data/latents/eur_only",
+    "batch-size": 8,
+    "num-epochs": 50,
+    "seed": 42,
+    "ema-decay": 0.999,
+    "lr": 1e-05,
+    "weight-decay": 1e-05,
+    "model-type": "usit",
+    "sit-num-layers": 29,
+    "sit-num-heads": 16,
+    "sit-mlp-ratio": 4,
+    "sit-hidden-dim": 1152,
+    "sit-dropout": 0.0,
+    "sit-use-udit": true
+  },
+  "sampling": {
+    "entrypoint": "helics.generate.generate",
+    "args": {
+      "checkpoint-path": "data/checkpoints/FM/helics_eur_only_usit.pt",
+      "memmap-dir": "data/latents/eur_only",
+      "output-dir": "data/generated/eur_only",
+      "steps": 25,
+      "solver": "dpm"
+    }
+  },
+  "notes": {
+    "input_latent_shape": [
+      4096,
+      256
+    ],
+    "backbone": "USiT",
+    "cohort_definition": "EUR-only is selected by the input data manifest, not by a code flag.",
+    "optimizer": "AdamW with betas (0.9, 0.99)",
+    "learning_rate_schedule": "warmup + cosine decay when using the fixed-step training schedule",
+    "global_batch_size": 32,
+    "batch_size_semantics": "batch-size is per process/GPU under torch.distributed.run",
+    "training_steps_reference": 91427,
+    "grad_clip_reference": 1.0,
+    "sampler": "DPM-Solver++",
+    "sampling_steps": 25
+  }
+}

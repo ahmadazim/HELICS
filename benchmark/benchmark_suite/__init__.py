@@ -1,0 +1,1 @@
+"""Synthetic genome benchmark suite."""

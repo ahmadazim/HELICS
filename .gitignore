@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+
+# Local environment and cluster settings
+.env
+.env.*
+cluster.env
+*.local.sh
+slurm-*.out
+*.out
+*.err
+logs/
+outputs/logs/*
+!outputs/logs/.gitkeep
+
+# Private data and generated artifacts
+data/h5/**
+data/conditions/**
+data/latents/**
+data/checkpoints/**
+data/generated/**
+data/postgen/**
+!data/**/.gitkeep
+*.pt
+*.pth
+*.npy
+*.npz
+*.h5
+*.bed
+*.bim
+*.fam
+*.pgen
+*.pvar
+*.psam
+*.memmap
+*_shape.txt
+
+# Notebooks
+.ipynb_checkpoints/

@@ -1,0 +1,46 @@
+# HELICS benchmark example config.
+# All prefixes are PLINK bed/bim/fam prefixes without extension.
+# Replace every /path/to/... value with local data paths.
+
+synthetic_prefix: /path/to/generated/helics_synthetic
+ukb_prefix: /path/to/ukb_or_reference_a/train_or_validation
+kg_prefix: /path/to/onekg_or_reference_b/panel
+
+# LD block definition directory used by LD block metrics.
+ld_block_dir: /path/to/ld_blocks
+
+# Output directory for harmonized datasets, metric tables, logs, and reports.
+output_root: /path/to/benchmark_outputs/helics_run
+
+# Genome builds for each input. Set all to the same value to skip liftover.
+target_build: hg38
+synthetic_build: hg38
+ukb_build: hg38
+kg_build: hg38
+
+liftover:
+  hg19_to_hg38_chain: /path/to/hg19ToHg38.over.chain.gz
+  hg38_to_hg19_chain: /path/to/hg38ToHg19.over.chain.gz
+
+sample_sizes:
+  ld_blocks_large: 200
+  ld_blocks_medium: 200
+  ld_blocks_small: 200
+  ld_decay_anchor_snps: 5000
+  king_max_samples: 10000
+
+random_seed: 42
+
+tool_paths:
+  plink: plink
+  plink2: plink2
+  king: king
+  bcftools: bcftools
+  python: python
+  crossmap: CrossMap
+
+king_degree_thresholds:
+  first_degree: 0.177
+  second_degree: 0.0884
+  third_degree: 0.0442
+  fourth_degree: 0.0221

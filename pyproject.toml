@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "helics-genomics"
+version = "0.1.0"
+description = "High-fidelity latent interpolant conditional synthesis for genome-wide SNP generation."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{name = "HELICS contributors"}]
+dependencies = [
+  "torch",
+  "numpy",
+  "pandas",
+  "scikit-learn",
+  "scipy",
+  "tqdm",
+  "h5py",
+  "timm",
+  "PyYAML",
+  "xarray",
+  "pandas-plink",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.scripts]
+helics-ae-train = "helics.condEmbed.train:main"
+helics-cond-fm-train = "helics.condFM.train:main"
+helics-fm-train = "helics.FM.train:main"
+helics-generate = "helics.generate.generate:main"
+helics-generate-cond = "helics.generate.generate_cond:main"
+helics-write-plink = "helics.postGen.writePlink:main"
