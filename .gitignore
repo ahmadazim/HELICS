@@ -27,6 +27,8 @@ data/checkpoints/**
 data/generated/**
 data/postgen/**
 !data/**/.gitkeep
+# Example demos write all downloaded/generated data under examples/<demo>/data/
+examples/**/data/
 *.pt
 *.pth
 *.npy
