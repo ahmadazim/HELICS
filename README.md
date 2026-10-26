@@ -1,8 +1,8 @@
 # HELICS
 
-HELICS (**H**igh-fidelity g**E**neration via **L**atent **I**nterpolant **C**onditional **S**ynthesis) generates synthetic genome-wide SNP genotypes. Per-chromosome token autoencoders compress genotypes into latent tokens. A U-shaped SiT (scalable interpolant transformer, "USiT") trained with flow matching then generates new latents, optionally conditioned on covariates. The generated latents are decoded back to {0,1,2} genotype calls and written as PLINK files.
+**Authors:** Ahmad Abdel-Azim and Xihong Lin
 
-This repository accompanies the NeurIPS 2026 paper *HELICS: Biobank-scale Conditional Synthetic Genome Generation via Latent Flow Matching* (see [Citation](#citation)).
+HELICS (**H**igh-fidelity g**E**neration via **L**atent **I**nterpolant **C**onditional **S**ynthesis) is a phasing-free latent flow matching framework for genome-wide SNP-level generation from biobank-scale genotype data. Per-chromosome token autoencoders compress genotypes into latent tokens. A conditional U-shaped scalable interpolant transformer (USiT) trained with flow matching then generates new latents. The generated latents are decoded back to genotype dosages and written as PLINK files.
 
 ## Installation
 
@@ -19,13 +19,12 @@ pip install -e ".[benchmark]"    # also installs bed-reader and matplotlib for b
 
 External tools:
 
-- PLINK 1.9, available as `plink` on your `PATH`. Data preparation and encoding call it.
-- PLINK 2, used by the demo's data preparation.
-- KING, bcftools and CrossMap, needed only for the full benchmark suite.
+- PLINK, available as `plink` on your `PATH`. Data preparation and encoding call it.
+- KING, bcftools, and CrossMap, needed only for the full benchmark suite.
 
 ## Quickstart: 1000 Genomes chr22 demo
 
-[`examples/1kg_chr22_demo`](examples/1kg_chr22_demo/) runs the full unconditional pipeline on public data. It:
+[`examples/1kg_chr22_demo`](examples/1kg_chr22_demo/) runs HELICS end to end on public data, without covariates. It:
 
 1. downloads 1000 Genomes chromosome 22 and keeps the EUR super-population (400 training and 100 validation individuals, about 10k common SNPs);
 2. trains the autoencoder and the flow-matching model;
@@ -43,28 +42,24 @@ All settings live in [`config.sh`](examples/1kg_chr22_demo/config.sh). The [demo
 
 ## UK Biobank data
 
-The models in the paper were trained on UK Biobank genotypes. UK Biobank data are available only to registered researchers with an approved access application, and the access agreement does not allow individual-level data to be redistributed. This repository therefore contains no UK Biobank data.
+The models in the original HELICS paper were trained on UK Biobank genotypes. UK Biobank data are available only to registered researchers with an approved access application, and the access agreement does not allow individual-level data to be redistributed. To reproduce the UK Biobank experiments, apply for access through [UK Biobank](https://www.ukbiobank.ac.uk/) and run the pipeline below on your approved copy. The 1000 Genomes demo uses the same code on public data, so you can run the pipeline end to end without UK Biobank access.
 
-To reproduce the UK Biobank experiments, apply for access through [UK Biobank](https://www.ukbiobank.ac.uk/) and run the pipelines below on your approved copy. The 1000 Genomes demo uses the same code on public data, so you can run the pipeline end to end without UK Biobank access.
+## Pipeline
 
-## Pipelines
+After [data preparation](#data-preparation), HELICS runs four steps:
 
-HELICS has two pipelines. Both use the same data preparation step and the same USiT flow model.
+1. **Tokenization.** Train one autoencoder per chromosome with `helics.condEmbed.train`. Then encode the training genotypes to latents with `helics.condEmbed.encode_batched_AE`.
+2. **Flow matching.** Train the USiT flow matching model on the latents of all chromosomes with `helics.condFM.train --conditional`, launched through `python -m torch.distributed.run`.
+3. **Generation.** `helics.generate.generate_cond` samples latents for the covariate values in `--condition-csv` and decodes them to genotype calls.
+4. **PLINK output.** `helics.postGen.writePlink` writes the calls as a `.bed/.bim/.fam` fileset.
 
-- **Conditional HELICS** generates genotypes for chosen covariate values, which you supply as a CSV at generation time.
-- **Unconditional HELICS** learns the genotype distribution of a single cohort without covariates, for example a EUR-only model. This is the pipeline the demo runs.
+Run each step as `python -m <module>`; `--help` lists its options.
 
-| Step | Conditional | Unconditional |
-|---|---|---|
-| Train one autoencoder per chromosome | `helics.condEmbed.train` | `helics.uncondEmbed.train` |
-| Encode training genotypes to latents | `helics.condEmbed.encode_batched_AE` | `helics.uncondEmbed.encode_batched_AE` |
-| Train the flow-matching model | `helics.condFM.train --conditional` | `helics.FM.train --flow-disable-latent-normalization` |
-| Generate | `helics.generate.generate_cond` (outputs genotype calls) | `helics.generate.generate` (outputs latents), then `helics.uncondEmbed.decode` (outputs genotype calls) |
-| Write PLINK files | `helics.postGen.writePlink` | `helics.postGen.writePlink` |
+**Without covariates.** Conditioning is optional. Without covariates, the same architecture learns the genotype distribution of a single cohort, such as the EUR-only cohort in the demo. Swap in the condition-free modules:
 
-Run each step as `python -m <module>`; `--help` lists its options. Train the flow models through `python -m torch.distributed.run`.
-
-Unconditional flow models must be trained with `--flow-disable-latent-normalization`. `helics.generate.generate` returns latents in the space the model was trained in, and `helics.uncondEmbed.decode` expects raw autoencoder latents.
+- **Tokenization:** `helics.uncondEmbed.train` and `helics.uncondEmbed.encode_batched_AE`.
+- **Flow momatchingdel:** `helics.FM.train --flow-disable-latent-normalization`. The flag is required, because `helics.uncondEmbed.decode` expects raw autoencoder latents.
+- **Generation:** `helics.generate.generate` samples latents, then `helics.uncondEmbed.decode` turns them into genotype calls.
 
 [`docs/workflow.md`](docs/workflow.md) walks through each step. [`scripts/`](scripts/) has shell templates for the main steps.
 
@@ -72,15 +67,15 @@ Unconditional flow models must be trained with `--flow-disable-latent-normalizat
 
 HELICS reads genotypes from PLINK 1 binary filesets (`.bed/.bim/.fam`).
 
-**1. Quality control and variant selection.** Do these before running HELICS: filter samples and variants, and split training and validation individuals into separate filesets. Missing genotype calls are stored as 0, so impute or remove them first. Genotypes are counts of the PLINK A1 allele, as produced by `plink --recode A`.
+**1. Quality control and variant selection.** Before running HELICS, it is advised to filter samples and variants, and split training and validation individuals into separate filesets. Missing genotype calls are stored as 0, so impute or remove them first. Genotypes are counts of the PLINK A1 allele, as produced by `plink --recode A`.
 
-**2. Build the H5 genotype caches.** Both pipelines use this step:
+**2. Build the H5 genotype caches.**
 
 ```bash
 python -m helics.condEmbed.prepare_vae_data \
   --bfile data/plink/train --bim data/plink/train.bim --fam data/plink/train.fam \
   --out-dir data/h5/train --chromosomes all \
-  --cond-csv data/conditions/train_covariates.csv   # conditional pipeline only
+  --cond-csv data/conditions/train_covariates.csv   # only when conditioning on covariates
 ```
 
 Run it again for the validation fileset. The output for each chromosome is:
@@ -90,7 +85,7 @@ Run it again for the validation fileset. The output for each chromosome is:
 
 Keep the BIM file. `helics.postGen.writePlink` needs it later to label the generated variants.
 
-**3. Conditions (conditional pipeline only).** Provide a CSV with one row per sample, in the same order as the FAM file. Columns named `fid` or `iid` (upper or lower case) are dropped, and all remaining columns must be numeric.
+**3. Covariates (optional).** To condition on covariates, provide a CSV with one row per sample, in the same order as the FAM file. Columns named `fid` or `iid` (upper or lower case) are dropped, and all remaining columns must be numeric.
 
 With `--cond-csv`, `prepare_vae_data` also:
 
@@ -124,7 +119,7 @@ The JSON files in `configs/examples/` record example arguments and hyperparamete
 If you use HELICS, please cite:
 
 ```bibtex
-@inproceedings{AbdelAzim2026HELICS,
+@inproceedings{abdelazim2026HELICS,
   title     = {HELICS: Biobank-scale Conditional Synthetic Genome Generation via Latent Flow Matching},
   author    = {Ahmad Abdel-Azim and Xihong Lin},
   booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},

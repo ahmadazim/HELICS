@@ -102,15 +102,3 @@ panel (identical variant order, so no harmonization is needed):
 
 Outputs: `data/benchmark/maf_metrics.tsv`, `ld_block_metrics.tsv`,
 `fidelity_summary.tsv`, and `fidelity_figure.png`.
-
-## Notes / knobs
-
-- **Tiny cohort by design.** With ~400 training individuals, common-variant MAF is
-  reproduced well; rare-variant MAF and fine LD are the expected casualties. Scale up
-  (`N_TRAIN`, model size, `FM_NUM_EPOCHS`) for higher fidelity.
-- **FM is epoch-based** and checkpoints every epoch. Total optimizer steps ≈
-  `FM_NUM_EPOCHS × (N_TRAIN // (FM_BATCH_SIZE × NPROC_PER_NODE))`. The defaults
-  (batch 8, 200 epochs, 1 GPU) give ~10,000 steps.
-- **Latent normalization is disabled** during FM training so generated latents stay
-  in raw AE space; the decode step relies on this.
-- All downloaded/generated data lives under `data/` and is git-ignored.
