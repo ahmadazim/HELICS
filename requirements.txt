@@ -11,3 +11,5 @@ transformers
 PyYAML
 xarray
 pandas-plink
+bed-reader
+matplotlib

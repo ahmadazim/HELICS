@@ -22,7 +22,8 @@
     "sit-mlp-ratio": 4,
     "sit-hidden-dim": 1152,
     "sit-dropout": 0.0,
-    "sit-use-udit": true
+    "sit-use-udit": true,
+    "flow-disable-latent-normalization": true
   },
   "sampling": {
     "entrypoint": "helics.generate.generate",

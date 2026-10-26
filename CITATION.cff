@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use HELICS, please cite the paper below."
+title: "HELICS"
+type: software
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/ahmadazim/HELICS"
+authors:
+  - family-names: Abdel-Azim
+    given-names: Ahmad
+  - family-names: Lin
+    given-names: Xihong
+preferred-citation:
+  type: conference-paper
+  title: "HELICS: Biobank-scale Conditional Synthetic Genome Generation via Latent Flow Matching"
+  authors:
+    - family-names: Abdel-Azim
+      given-names: Ahmad
+    - family-names: Lin
+      given-names: Xihong
+  collection-title: "Advances in Neural Information Processing Systems (NeurIPS)"
+  year: 2026

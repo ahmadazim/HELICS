@@ -6,4 +6,5 @@ python -m torch.distributed.run --nproc_per_node "${NPROC_PER_NODE}" -m helics.F
   --model-output-path "${HELICS_DATA_ROOT}/checkpoints/FM/helics_eur_only_usit.pt" \
   --train-embed-dataset-path "${HELICS_DATA_ROOT}/latents/eur_only" \
   --model-type usit --sit-use-udit --sit-hidden-dim 1152 --sit-num-layers 29 --sit-num-heads 16 \
-  --batch-size 8 --lr 1e-5 --weight-decay 1e-5 --ema-decay 0.999
+  --batch-size 8 --lr 1e-5 --weight-decay 1e-5 --ema-decay 0.999 \
+  --flow-disable-latent-normalization
